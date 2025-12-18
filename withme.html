@@ -1,0 +1,1142 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>DreamMatch — Nearby Dream Dating Prototype</title>
+
+  <!-- Leaflet (OpenStreetMap, no API key needed) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <style>
+    :root{
+      --bg0:#f7f5ff; --ink:#1c1b23; --muted:#6b6676;
+      --stroke: rgba(20,18,30,.10);
+      --shadow: 0 18px 55px rgba(20, 10, 40, .12);
+      --glass: rgba(255,255,255,.62);
+      --r: 22px;
+      --good:#2f7dff;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial;
+      color:var(--ink);
+      background:
+        radial-gradient(900px 500px at 20% 20%, rgba(255,200,230,.65), transparent 65%),
+        radial-gradient(900px 500px at 80% 30%, rgba(200,220,255,.7), transparent 60%),
+        radial-gradient(900px 500px at 60% 90%, rgba(255,220,200,.75), transparent 65%),
+        linear-gradient(180deg, var(--bg0), #fff);
+      min-height:100svh;
+      display:grid;
+      place-items:center;
+      padding:24px;
+    }
+
+    .phone{
+      width:min(440px, 96vw);
+      border-radius:34px;
+      padding:14px;
+      background: rgba(255,255,255,.45);
+      border: 1px solid rgba(255,255,255,.75);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(12px);
+    }
+    .screen{
+      height:820px;
+      border-radius:28px;
+      overflow:hidden;
+      position:relative;
+      background:
+        radial-gradient(900px 600px at 30% 20%, rgba(255,210,235,.75), transparent 62%),
+        radial-gradient(900px 600px at 75% 35%, rgba(205,220,255,.75), transparent 60%),
+        radial-gradient(800px 600px at 60% 95%, rgba(255,220,200,.8), transparent 55%),
+        linear-gradient(180deg, rgba(255,255,255,.65), rgba(255,255,255,.45));
+      border:1px solid rgba(20,18,30,.08);
+    }
+    .notch{
+      position:absolute; top:12px; left:50%;
+      transform:translateX(-50%);
+      width:132px; height:26px; border-radius:999px;
+      background: rgba(255,255,255,.35);
+      border:1px solid rgba(20,18,30,.08);
+      z-index:10;
+      backdrop-filter: blur(8px);
+    }
+    .topbar{
+      position:absolute; top:10px; left:0; right:0;
+      padding:16px 16px 10px;
+      display:flex; align-items:center; justify-content:space-between;
+      z-index:11;
+    }
+    .brand{
+      display:flex; align-items:center; gap:10px;
+      font-weight:950; letter-spacing:.2px;
+    }
+    .logo{
+      width:30px; height:30px; border-radius:14px;
+      background: linear-gradient(135deg, rgba(200,220,255,.95), rgba(255,210,235,.95), rgba(255,220,200,.95));
+      border:1px solid rgba(20,18,30,.08);
+      box-shadow: 0 12px 30px rgba(0,0,0,.07);
+    }
+    .chip{
+      display:inline-flex; align-items:center; gap:8px;
+      padding:9px 12px; border-radius:999px;
+      background: rgba(255,255,255,.62);
+      border:1px solid var(--stroke);
+      box-shadow: 0 10px 30px rgba(0,0,0,.07);
+      color: var(--muted);
+      font-size:12px;
+      white-space:nowrap;
+    }
+    .chip b{ color:var(--ink); }
+
+    .toast{
+      position:absolute;
+      left:16px; right:16px; bottom:92px;
+      padding:12px 14px;
+      border-radius:18px;
+      background: rgba(255,255,255,.78);
+      border:1px solid rgba(20,18,30,.10);
+      box-shadow: 0 16px 50px rgba(0,0,0,.10);
+      color: rgba(20,18,30,.78);
+      font-size:13px;
+      display:none;
+      z-index:20;
+    }
+    .toast.show{ display:block; animation: pop .18s ease-out; }
+    @keyframes pop{ from{ transform: translateY(6px); opacity:.2; } to{ transform: translateY(0); opacity:1; } }
+
+    .view{
+      position:absolute; inset:0;
+      padding:70px 16px 88px;
+      display:none;
+    }
+    .view.active{ display:block; }
+
+    .sectionTitle{
+      margin:4px 0 12px;
+      font-size:28px;
+      line-height:1.05;
+      letter-spacing:-.6px;
+      font-weight:950;
+    }
+    .sub{
+      margin:0 0 12px;
+      color:var(--muted);
+      font-size:13px;
+      line-height:1.45;
+    }
+
+    .card{
+      border-radius:24px;
+      background: var(--glass);
+      border:1px solid rgba(20,18,30,.10);
+      box-shadow: 0 16px 50px rgba(0,0,0,.07);
+    }
+
+    label{ font-size:12px; color:var(--muted); display:block; margin:10px 0 6px; }
+    input, select{
+      width:100%;
+      padding:12px 12px;
+      border-radius:16px;
+      border:1px solid rgba(20,18,30,.10);
+      background: rgba(255,255,255,.78);
+      outline:none;
+      font-size:14px;
+    }
+    .row{ display:flex; gap:10px; }
+    .row > *{ flex:1; }
+
+    .btn{
+      border:none;
+      border-radius:16px;
+      padding:12px 14px;
+      font-weight:950;
+      cursor:pointer;
+      border:1px solid rgba(20,18,30,.10);
+      background: rgba(255,255,255,.74);
+      box-shadow: 0 12px 35px rgba(0,0,0,.06);
+      user-select:none;
+    }
+    .btn.primary{
+      background: linear-gradient(135deg, rgba(200,220,255,.95), rgba(255,210,235,.95));
+    }
+    .btn.danger{
+      background: linear-gradient(135deg, rgba(255,220,200,.95), rgba(255,210,235,.95));
+    }
+    .btn:active{ transform: translateY(1px); }
+    .hint{ font-size:12px; color: rgba(20,18,30,.55); margin-top:8px; }
+
+    .tags{
+      display:flex; flex-wrap:wrap; gap:10px;
+      margin-top:10px;
+    }
+    .tag{
+      padding:10px 12px;
+      border-radius:999px;
+      background: rgba(255,255,255,.74);
+      border:1px solid rgba(20,18,30,.10);
+      cursor:pointer;
+      user-select:none;
+      font-size:12px;
+      color: rgba(20,18,30,.75);
+      box-shadow: 0 10px 25px rgba(0,0,0,.05);
+    }
+    .tag.on{
+      background: linear-gradient(135deg, rgba(200,220,255,.95), rgba(255,210,235,.95));
+      border-color: rgba(20,18,30,.08);
+      color: rgba(20,18,30,.88);
+      font-weight:950;
+    }
+
+    /* Discover layout */
+    .discoverGrid{
+      display:grid;
+      grid-template-rows: 1fr 250px auto;
+      gap:12px;
+      height: 700px;
+    }
+    .profileCard{
+      overflow:hidden;
+      position:relative;
+      display:flex;
+      flex-direction:column;
+      justify-content:space-between;
+    }
+    .heroPic{
+      height:55%;
+      background:
+        radial-gradient(280px 220px at 50% 40%, rgba(255,255,255,.75), rgba(255,255,255,0) 70%),
+        linear-gradient(135deg, rgba(200,220,255,.65), rgba(255,205,225,.65), rgba(255,225,200,.65));
+      border-bottom:1px solid rgba(20,18,30,.08);
+      position:relative;
+    }
+    .badge{
+      position:absolute; left:14px; top:14px;
+      padding:9px 12px; border-radius:999px;
+      background: rgba(255,255,255,.76);
+      border:1px solid rgba(20,18,30,.10);
+      font-size:12px; color: var(--muted);
+      box-shadow: 0 12px 30px rgba(0,0,0,.06);
+    }
+    .badge b{ color:var(--ink); }
+    .bottomInfo{
+      padding:14px;
+      display:flex;
+      flex-direction:column;
+      gap:10px;
+    }
+    .nameLine{
+      display:flex; align-items:flex-end; justify-content:space-between; gap:10px;
+    }
+    .nameLine h3{ margin:0; font-size:18px; letter-spacing:-.2px; }
+    .dist{ color:var(--muted); font-size:12px; }
+    .mini{
+      color: rgba(20,18,30,.62);
+      font-size:13px;
+      line-height:1.35;
+    }
+    .matchTags{
+      display:flex; flex-wrap:wrap; gap:8px;
+    }
+    .pill{
+      padding:8px 10px;
+      border-radius:999px;
+      background: rgba(255,255,255,.78);
+      border:1px solid rgba(20,18,30,.10);
+      font-size:12px;
+      color: rgba(20,18,30,.75);
+    }
+    .pill.good{
+      background: rgba(47,125,255,.10);
+      border-color: rgba(47,125,255,.25);
+      color: rgba(47,125,255,.95);
+      font-weight:950;
+    }
+
+    #map{
+      width:100%;
+      height:250px;
+      border-radius:24px;
+      border:1px solid rgba(20,18,30,.10);
+      overflow:hidden;
+      box-shadow: 0 16px 50px rgba(0,0,0,.07);
+    }
+    .mapActions{
+      display:flex;
+      gap:10px;
+      align-items:center;
+      justify-content:space-between;
+    }
+    .mapActions .btn{ flex:1; }
+
+    .actions{
+      display:flex;
+      gap:12px;
+      margin-top:0;
+    }
+    .actions .btn{
+      flex:1;
+      padding:14px 14px;
+      border-radius:18px;
+      font-size:14px;
+      font-weight:950;
+    }
+
+    /* Matches */
+    .list{
+      display:flex;
+      flex-direction:column;
+      gap:10px;
+      padding:10px;
+    }
+    .item{
+      display:flex; align-items:center; justify-content:space-between; gap:10px;
+      padding:12px;
+      border-radius:18px;
+      background: rgba(255,255,255,.66);
+      border:1px solid rgba(20,18,30,.10);
+      box-shadow: 0 12px 30px rgba(0,0,0,.05);
+      cursor:pointer;
+    }
+    .avatar{
+      width:44px; height:44px; border-radius:18px;
+      background: linear-gradient(135deg, rgba(200,220,255,.95), rgba(255,210,235,.95), rgba(255,220,200,.95));
+      border:1px solid rgba(20,18,30,.08);
+      box-shadow: 0 12px 25px rgba(0,0,0,.06);
+      flex:0 0 auto;
+    }
+    .item .txt{ min-width:0; }
+    .item .txt b{
+      display:block; font-size:13px;
+      white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+    }
+    .item .txt small{
+      display:block; font-size:12px; color:var(--muted);
+      white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+      margin-top:2px;
+    }
+    a.mapLink{
+      font-size:12px;
+      font-weight:950;
+      color: rgba(47,125,255,.95);
+      text-decoration:none;
+      background: rgba(47,125,255,.10);
+      border:1px solid rgba(47,125,255,.18);
+      padding:8px 10px;
+      border-radius:999px;
+      user-select:none;
+    }
+
+    /* Chat */
+    .chatBox{
+      display:flex;
+      flex-direction:column;
+      height:660px;
+    }
+    .chatHeader{
+      display:flex; align-items:center; justify-content:space-between;
+      padding:12px 12px;
+      border-bottom:1px solid rgba(20,18,30,.08);
+    }
+    .chatHeader .left{
+      display:flex; align-items:center; gap:10px;
+      min-width:0;
+    }
+    .chatHeader .left b{
+      white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+    }
+    .safe{
+      font-size:12px;
+      color: rgba(47,125,255,.95);
+      background: rgba(47,125,255,.10);
+      border:1px solid rgba(47,125,255,.18);
+      padding:8px 10px;
+      border-radius:999px;
+      font-weight:950;
+      user-select:none;
+    }
+    .msgs{
+      flex:1;
+      padding:12px;
+      overflow:auto;
+      display:flex;
+      flex-direction:column;
+      gap:10px;
+    }
+    .bubble{
+      max-width:78%;
+      padding:10px 12px;
+      border-radius:18px;
+      border:1px solid rgba(20,18,30,.10);
+      background: rgba(255,255,255,.78);
+      box-shadow: 0 10px 25px rgba(0,0,0,.04);
+      font-size:13px;
+      line-height:1.35;
+    }
+    .bubble.me{
+      align-self:flex-end;
+      background: linear-gradient(135deg, rgba(200,220,255,.65), rgba(255,210,235,.65));
+      border-color: rgba(20,18,30,.08);
+      font-weight:800;
+    }
+    .composer{
+      padding:12px;
+      display:flex;
+      gap:10px;
+      border-top:1px solid rgba(20,18,30,.08);
+    }
+    .composer input{ flex:1; border-radius:18px; }
+
+    .nav{
+      position:absolute;
+      left:12px; right:12px; bottom:12px;
+      padding:10px;
+      border-radius:22px;
+      background: rgba(255,255,255,.66);
+      border:1px solid rgba(20,18,30,.10);
+      box-shadow: 0 18px 55px rgba(0,0,0,.10);
+      display:flex;
+      justify-content:space-between;
+      gap:10px;
+      z-index:12;
+      backdrop-filter: blur(10px);
+    }
+    .nav button{
+      flex:1;
+      border:none;
+      background: transparent;
+      border-radius:18px;
+      padding:10px 10px;
+      cursor:pointer;
+      color: rgba(20,18,30,.55);
+      font-weight:950;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      gap:8px;
+    }
+    .nav button.active{
+      background: linear-gradient(135deg, rgba(200,220,255,.75), rgba(255,210,235,.75));
+      color: rgba(20,18,30,.85);
+      border:1px solid rgba(20,18,30,.08);
+    }
+    .nav .ico{ font-size:16px; }
+    .note{
+      margin-top:10px;
+      padding:10px 12px;
+      border-radius:18px;
+      background: rgba(47,125,255,.08);
+      border:1px solid rgba(47,125,255,.16);
+      color: rgba(20,18,30,.72);
+      font-size:12px;
+      line-height:1.35;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="phone">
+    <div class="screen">
+      <div class="notch"></div>
+
+      <div class="topbar">
+        <div class="brand">
+          <div class="logo"></div>
+          <div>DreamMatch</div>
+        </div>
+        <div class="chip" id="modeChip">Mode: <b id="modeTxt">Dream Dating</b></div>
+      </div>
+
+      <div class="toast" id="toast"></div>
+
+      <!-- SETUP -->
+      <div class="view active" id="vSetup">
+        <div class="sectionTitle">Start with your dream</div>
+        <p class="sub">Add your dream tags, then match with people nearby who share similar goals. (Prototype)</p>
+
+        <div class="card" style="padding:14px;">
+          <label>Display name</label>
+          <input id="name" placeholder="e.g., Pam"/>
+
+          <div class="row">
+            <div>
+              <label>Age</label>
+              <input id="age" type="number" min="1" placeholder="e.g., 24"/>
+            </div>
+            <div>
+              <label>Looking for</label>
+              <select id="looking">
+                <option value="dating">Dream Dating</option>
+                <option value="buddy">Dream Buddy</option>
+              </select>
+            </div>
+          </div>
+
+          <label>Nearby radius (km)</label>
+          <input id="radius" type="range" min="1" max="25" value="5"/>
+          <div class="hint">Current: <b><span id="radiusTxt">5</span> km</b></div>
+
+          <div style="height:10px"></div>
+
+          <div class="row">
+            <button class="btn" id="btnGeo">📍 Use my location</button>
+            <button class="btn" id="btnManual">✍️ Enter lat/lng</button>
+          </div>
+
+          <div id="manualBox" style="display:none; margin-top:10px;">
+            <div class="row">
+              <div>
+                <label>Latitude</label>
+                <input id="lat" placeholder="e.g., 13.7563"/>
+              </div>
+              <div>
+                <label>Longitude</label>
+                <input id="lng" placeholder="e.g., 100.5018"/>
+              </div>
+            </div>
+            <div class="hint">Default is Bangkok (13.7563, 100.5018).</div>
+          </div>
+
+          <div class="note" id="safetyNote">
+            Safety gate: if age is under 18, the app switches to <b>Dream Buddy</b> mode automatically.
+          </div>
+
+          <div style="height:10px"></div>
+          <button class="btn primary" id="goDreams">Next: choose dream tags ➜</button>
+        </div>
+      </div>
+
+      <!-- DREAMS -->
+      <div class="view" id="vDreams">
+        <div class="sectionTitle">Choose dream tags</div>
+        <p class="sub">Pick multiple tags. More clarity → better matches.</p>
+
+        <div class="card" style="padding:14px;">
+          <label>Add your own tag</label>
+          <div class="row">
+            <input id="customTag" placeholder="e.g., Build a startup / Get fit / Apply for PhD"/>
+            <button class="btn" id="addTag">Add</button>
+          </div>
+
+          <label style="margin-top:14px;">Popular tags</label>
+          <div class="tags" id="tagPool"></div>
+
+          <div style="height:10px"></div>
+          <div class="hint">Selected: <b id="pickedCount">0</b> tags</div>
+
+          <button class="btn primary" id="goDiscover" style="margin-top:10px;">Go to Discover ➜</button>
+          <button class="btn" id="backSetup" style="margin-top:10px;">Back</button>
+        </div>
+      </div>
+
+      <!-- DISCOVER -->
+      <div class="view" id="vDiscover">
+        <div class="sectionTitle">Discover nearby</div>
+        <p class="sub">Ranked by shared dreams + distance. Map shows you and the current profile.</p>
+
+        <div class="discoverGrid">
+          <div class="card profileCard" id="profileCard">
+            <div class="heroPic">
+              <div class="badge">Shared dreams: <b id="sharedN">0</b></div>
+            </div>
+            <div class="bottomInfo">
+              <div class="nameLine">
+                <h3 id="pName">—</h3>
+                <div class="dist" id="pDist">—</div>
+              </div>
+              <div class="mini" id="pBio">—</div>
+              <div class="matchTags" id="pTags"></div>
+            </div>
+          </div>
+
+          <div id="map"></div>
+
+          <div class="mapActions">
+            <a class="mapLink" id="openMapsLink" href="#" target="_blank" rel="noopener">Open in Google Maps</a>
+            <button class="btn" id="recenter">Recenter</button>
+          </div>
+
+          <div class="actions">
+            <button class="btn danger" id="skip">Skip</button>
+            <button class="btn primary" id="like">Like</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- MATCHES -->
+      <div class="view" id="vMatches">
+        <div class="sectionTitle">Matches</div>
+        <p class="sub">People you liked who share at least 1 dream tag. Tap to open chat.</p>
+
+        <div class="card" style="padding:10px;">
+          <div class="list" id="matchList"></div>
+          <div class="hint" id="matchEmpty" style="padding:10px;">
+            No matches yet. Go to Discover and press Like.
+          </div>
+        </div>
+
+        <div class="note">
+          Product safety ideas: hide exact location, report/block, verification, and keep meetups optional.
+        </div>
+      </div>
+
+      <!-- CHAT -->
+      <div class="view" id="vChat">
+        <div class="sectionTitle">Chat</div>
+        <p class="sub">Prototype chat (saved locally in your browser session only).</p>
+
+        <div class="card chatBox">
+          <div class="chatHeader">
+            <div class="left">
+              <div class="avatar" style="width:40px;height:40px;border-radius:16px;"></div>
+              <div style="min-width:0;">
+                <b id="chatWith">—</b>
+                <div class="hint" id="chatMeta" style="margin:2px 0 0;">—</div>
+              </div>
+            </div>
+            <div class="safe">Safe chat</div>
+          </div>
+
+          <div class="msgs" id="msgs"></div>
+
+          <div class="composer">
+            <input id="msgInput" placeholder="Message… e.g., Want to do a 7-day check-in together?"/>
+            <button class="btn primary" id="send">Send</button>
+          </div>
+        </div>
+
+        <button class="btn" id="backMatches" style="margin-top:10px;">Back to Matches</button>
+      </div>
+
+      <!-- bottom nav -->
+      <div class="nav">
+        <button id="navSetup" class="active" data-go="vSetup"><span class="ico">👤</span>Profile</button>
+        <button id="navDreams" data-go="vDreams"><span class="ico">✨</span>Dreams</button>
+        <button id="navDiscover" data-go="vDiscover"><span class="ico">🧭</span>Discover</button>
+        <button id="navMatches" data-go="vMatches"><span class="ico">💬</span>Matches</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+  const $ = (id)=>document.getElementById(id);
+  const toast = (msg)=>{
+    const t = $("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(toast._t);
+    toast._t = setTimeout(()=>t.classList.remove("show"), 1400);
+  };
+
+  // Haversine distance (km)
+  function distKm(aLat,aLng,bLat,bLng){
+    const R=6371;
+    const toRad=(x)=>x*Math.PI/180;
+    const dLat=toRad(bLat-aLat);
+    const dLng=toRad(bLng-aLng);
+    const s1=Math.sin(dLat/2), s2=Math.sin(dLng/2);
+    const q=s1*s1 + Math.cos(toRad(aLat))*Math.cos(toRad(bLat))*s2*s2;
+    return 2*R*Math.asin(Math.sqrt(q));
+  }
+
+  const baseTags = [
+    "Build a startup","Apply for PhD","Get fit","Portfolio / Job hunt","Make art",
+    "Investing","Content creator","Community impact","Learn English","Architecture / Design",
+    "AI / Tech","Health / Well-being","Travel more","Music / Compose","Write a book"
+  ];
+
+  const state = {
+    me: { name:"", age:null, looking:"dating", radius:5, lat:13.7563, lng:100.5018, dreams:[] },
+    pool: [],
+    idx: 0,
+    matches: [], // {id,name,dist,shared,dreams,bio,lat,lng}
+    activeChat: null,
+    chats: {}
+  };
+
+  // ---------- Map (Leaflet)
+  let map, userMarker, candMarker, radiusCircle;
+  let mapReady = false;
+
+  function initMapIfNeeded(){
+    if(mapReady) return;
+    mapReady = true;
+
+    map = L.map('map', { zoomControl:false, attributionControl:true })
+      .setView([state.me.lat, state.me.lng], 13);
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19
+    }).addTo(map);
+
+    userMarker = L.circleMarker([state.me.lat, state.me.lng], {
+      radius: 7, weight: 2, color: '#2f7dff', fillColor:'#2f7dff', fillOpacity: .35
+    }).addTo(map).bindPopup("You");
+
+    candMarker = L.circleMarker([state.me.lat, state.me.lng], {
+      radius: 7, weight: 2, color: '#ff4fa3', fillColor:'#ff4fa3', fillOpacity: .30
+    }).addTo(map).bindPopup("Profile");
+
+    radiusCircle = L.circle([state.me.lat, state.me.lng], {
+      radius: state.me.radius * 1000,
+      color: '#2f7dff',
+      weight: 1,
+      fillColor: '#2f7dff',
+      fillOpacity: .06
+    }).addTo(map);
+
+    // fix sizing if shown later
+    setTimeout(()=>map.invalidateSize(), 200);
+  }
+
+  function updateMapForMe(){
+    if(!mapReady) return;
+    userMarker.setLatLng([state.me.lat, state.me.lng]);
+    radiusCircle.setLatLng([state.me.lat, state.me.lng]);
+    radiusCircle.setRadius(state.me.radius * 1000);
+  }
+
+  function updateMapForCandidate(u){
+    if(!mapReady) return;
+    candMarker.setLatLng([u.lat, u.lng]);
+    const bounds = L.latLngBounds([ [state.me.lat, state.me.lng], [u.lat, u.lng] ]);
+    map.fitBounds(bounds.pad(0.35));
+  }
+
+  function googleMapsDirLink(originLat, originLng, destLat, destLng){
+    const o = `${originLat},${originLng}`;
+    const d = `${destLat},${destLng}`;
+    return `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(o)}&destination=${encodeURIComponent(d)}&travelmode=walking`;
+  }
+
+  // ---------- Tags
+  function renderTagPool(){
+    const box = $("tagPool");
+    box.innerHTML = "";
+    const all = [...new Set([...baseTags, ...state.me.dreams])];
+    all.forEach(tag=>{
+      const el = document.createElement("div");
+      el.className = "tag" + (state.me.dreams.includes(tag) ? " on" : "");
+      el.textContent = tag;
+      el.onclick = ()=>{
+        const i = state.me.dreams.indexOf(tag);
+        if(i>=0) state.me.dreams.splice(i,1);
+        else state.me.dreams.push(tag);
+        renderTagPool();
+        $("pickedCount").textContent = state.me.dreams.length;
+      };
+      box.appendChild(el);
+    });
+    $("pickedCount").textContent = state.me.dreams.length;
+  }
+
+  $("addTag").onclick = ()=>{
+    const v = $("customTag").value.trim();
+    if(!v) return;
+    if(!state.me.dreams.includes(v)) state.me.dreams.push(v);
+    $("customTag").value = "";
+    renderTagPool();
+    toast("Tag added ✓");
+  };
+
+  // ---------- Views
+  function show(viewId){
+    ["vSetup","vDreams","vDiscover","vMatches","vChat"].forEach(id=>{
+      $(id).classList.toggle("active", id===viewId);
+    });
+    ["navSetup","navDreams","navDiscover","navMatches"].forEach(n=>{
+      const btn = $(n);
+      btn.classList.toggle("active", btn.dataset.go === viewId);
+    });
+
+    if(viewId==="vDiscover"){
+      initMapIfNeeded();
+      renderDiscoverCard();
+      setTimeout(()=>map && map.invalidateSize(), 200);
+    }
+    if(viewId==="vMatches") renderMatches();
+  }
+
+  document.querySelectorAll(".nav button").forEach(btn=>{
+    btn.onclick = ()=> show(btn.dataset.go);
+  });
+
+  // ---------- Setup interactions
+  $("radius").oninput = (e)=>{
+    state.me.radius = Number(e.target.value);
+    $("radiusTxt").textContent = state.me.radius;
+    updateMapForMe();
+  };
+
+  function applySafetyMode(){
+    const age = Number($("age").value);
+    state.me.age = isNaN(age) ? null : age;
+
+    // Safety: if under 18 -> buddy mode
+    if(state.me.age && state.me.age < 18){
+      state.me.looking = "buddy";
+      $("looking").value = "buddy";
+      $("modeTxt").textContent = "Dream Buddy";
+      toast("Under 18 → switched to Dream Buddy mode");
+      return;
+    }
+
+    state.me.looking = $("looking").value;
+    $("modeTxt").textContent = (state.me.looking==="dating") ? "Dream Dating" : "Dream Buddy";
+  }
+
+  $("looking").onchange = applySafetyMode;
+  $("age").oninput = applySafetyMode;
+
+  $("btnManual").onclick = ()=>{
+    const box = $("manualBox");
+    box.style.display = (box.style.display==="none") ? "block" : "none";
+  };
+
+  $("btnGeo").onclick = ()=>{
+    if(!navigator.geolocation){
+      toast("Geolocation not supported here");
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos)=>{
+        state.me.lat = pos.coords.latitude;
+        state.me.lng = pos.coords.longitude;
+        $("lat").value = state.me.lat.toFixed(6);
+        $("lng").value = state.me.lng.toFixed(6);
+        updateMapForMe();
+        toast("Location set ✓");
+      },
+      ()=>{
+        toast("Location permission denied (enable it in the browser)");
+      },
+      { enableHighAccuracy:false, timeout:8000 }
+    );
+  };
+
+  $("goDreams").onclick = ()=>{
+    state.me.name = $("name").value.trim() || "You";
+    applySafetyMode();
+
+    const lat = Number($("lat").value);
+    const lng = Number($("lng").value);
+    if(!isNaN(lat) && !isNaN(lng)){
+      state.me.lat = lat; state.me.lng = lng;
+    }
+    renderTagPool();
+    show("vDreams");
+  };
+
+  $("backSetup").onclick = ()=> show("vSetup");
+
+  $("goDiscover").onclick = ()=>{
+    if(state.me.dreams.length === 0){
+      toast("Pick at least 1 dream tag first");
+      return;
+    }
+    buildPool();
+    state.idx = 0;
+    show("vDiscover");
+  };
+
+  // ---------- Fake user generator around you
+  const bios = [
+    "Not chasing perfection—just consistent progress.",
+    "I like small weekly check-ins and real action.",
+    "If our dreams align, let’s build momentum together.",
+    "Big goals, calm energy 🙂",
+    "Serious about growth, still fun to talk to."
+  ];
+  const names = ["Mia","Kai","Nara","Beam","June","Ploy","Tao","Luna","Noah","Pim","Rio","Mew","Fern","Ken","Mona","Jay"];
+  function pickSome(arr, k){
+    const a = [...arr];
+    const out = [];
+    while(out.length < k && a.length){
+      out.push(a.splice(Math.floor(Math.random()*a.length),1)[0]);
+    }
+    return out;
+  }
+
+  function buildPool(){
+    const allTags = [...new Set([...baseTags, ...state.me.dreams])];
+    const count = 30;
+    const me = state.me;
+    const raw = [];
+
+    for(let i=0;i<count;i++){
+      const dLat = (Math.random()-0.5) * 0.08; // ~ up to ~8-9km
+      const dLng = (Math.random()-0.5) * 0.08;
+      const lat = me.lat + dLat;
+      const lng = me.lng + dLng;
+
+      const dreamCount = Math.floor(2 + Math.random()*4);
+      const dreams = pickSome(allTags, dreamCount);
+
+      const age = Math.floor(18 + Math.random()*12);
+
+      raw.push({
+        id: "u"+i,
+        name: names[Math.floor(Math.random()*names.length)],
+        age,
+        lat, lng,
+        dreams,
+        bio: bios[Math.floor(Math.random()*bios.length)]
+      });
+    }
+
+    // Rank by shared dreams then distance
+    const ranked = raw.map(u=>{
+      const d = distKm(me.lat, me.lng, u.lat, u.lng);
+      const shared = u.dreams.filter(t=>me.dreams.includes(t));
+      return { ...u, dist:d, shared };
+    })
+    .filter(u=>u.dist <= me.radius)
+    .sort((a,b)=>{
+      if(b.shared.length !== a.shared.length) return b.shared.length - a.shared.length;
+      return a.dist - b.dist;
+    });
+
+    // fallback if too few
+    if(ranked.length < 6){
+      state.pool = raw.map(u=>{
+        const d = distKm(me.lat, me.lng, u.lat, u.lng);
+        const shared = u.dreams.filter(t=>me.dreams.includes(t));
+        return { ...u, dist:d, shared };
+      }).sort((a,b)=>{
+        if(b.shared.length !== a.shared.length) return b.shared.length - a.shared.length;
+        return a.dist - b.dist;
+      });
+      toast("Few people in radius → showing citywide (demo)");
+    } else {
+      state.pool = ranked;
+    }
+  }
+
+  // ---------- Discover UI
+  function renderDiscoverCard(){
+    if(!state.pool.length){
+      $("pName").textContent = "No data yet";
+      $("pDist").textContent = "";
+      $("pBio").textContent = "Go set your profile + dream tags first.";
+      $("pTags").innerHTML = "";
+      $("sharedN").textContent = "0";
+      return;
+    }
+
+    const u = state.pool[state.idx];
+    if(!u){
+      $("pName").textContent = "That’s all 🎉";
+      $("pDist").textContent = "";
+      $("pBio").textContent = "Try increasing your radius or adding more dream tags.";
+      $("pTags").innerHTML = "";
+      $("sharedN").textContent = "0";
+      return;
+    }
+
+    $("pName").textContent = `${u.name} · ${u.age}`;
+    $("pDist").textContent = `${u.dist.toFixed(1)} km away`;
+    const modeLabel = (state.me.looking==="dating") ? "Dream Dating" : "Dream Buddy";
+    $("pBio").textContent = `${u.bio} • Your mode: ${modeLabel}`;
+    $("sharedN").textContent = u.shared.length;
+
+    const tagBox = $("pTags");
+    tagBox.innerHTML = "";
+
+    u.shared.slice(0,4).forEach(t=>{
+      const p = document.createElement("div");
+      p.className = "pill good";
+      p.textContent = "✨ " + t;
+      tagBox.appendChild(p);
+    });
+    u.dreams.filter(t=>!u.shared.includes(t)).slice(0,4).forEach(t=>{
+      const p = document.createElement("div");
+      p.className = "pill";
+      p.textContent = t;
+      tagBox.appendChild(p);
+    });
+
+    // Map updates + link
+    updateMapForMe();
+    updateMapForCandidate(u);
+    $("openMapsLink").href = googleMapsDirLink(state.me.lat, state.me.lng, u.lat, u.lng);
+  }
+
+  function nextCard(){
+    state.idx++;
+    renderDiscoverCard();
+  }
+
+  $("skip").onclick = ()=>{ toast("Skipped"); nextCard(); };
+
+  $("like").onclick = ()=>{
+    const u = state.pool[state.idx];
+    if(!u){ toast("No more profiles"); return; }
+
+    // Demo: if shared >= 1 => match
+    if(u.shared.length >= 1){
+      if(!state.matches.find(m=>m.id===u.id)){
+        state.matches.push({
+          id:u.id, name:u.name, dist:u.dist, shared:u.shared, dreams:u.dreams, bio:u.bio, lat:u.lat, lng:u.lng
+        });
+        if(!state.chats[u.id]){
+          state.chats[u.id] = [
+            {me:false, text:`Hey! We both share “${u.shared[0]}” 😊`},
+            {me:false, text:`Want to do a simple weekly check-in?`},
+          ];
+        }
+      }
+      toast("It’s a match! 💫");
+    } else {
+      toast("Liked (no match in demo)");
+    }
+    nextCard();
+  };
+
+  $("recenter").onclick = ()=>{
+    if(!mapReady) return;
+    map.setView([state.me.lat, state.me.lng], 13);
+  };
+
+  // ---------- Matches + Chat
+  function renderMatches(){
+    const box = $("matchList");
+    box.innerHTML = "";
+    $("matchEmpty").style.display = state.matches.length ? "none" : "block";
+
+    state.matches.forEach(m=>{
+      const it = document.createElement("div");
+      it.className = "item";
+      const mapsHref = googleMapsDirLink(state.me.lat, state.me.lng, m.lat, m.lng);
+
+      it.innerHTML = `
+        <div style="display:flex;align-items:center;gap:12px;min-width:0;">
+          <div class="avatar"></div>
+          <div class="txt">
+            <b>${m.name} · <span style="color:rgba(20,18,30,.55);font-weight:900;">${m.dist.toFixed(1)} km</span></b>
+            <small>Shared: ${m.shared.slice(0,3).join(", ")}${m.shared.length>3?"…":""}</small>
+          </div>
+        </div>
+        <a class="mapLink" href="${mapsHref}" target="_blank" rel="noopener" onclick="event.stopPropagation()">Map</a>
+      `;
+      it.onclick = ()=> openChat(m.id);
+      box.appendChild(it);
+    });
+  }
+
+  function openChat(id){
+    const m = state.matches.find(x=>x.id===id);
+    if(!m) return;
+    state.activeChat = id;
+    $("chatWith").textContent = m.name;
+    $("chatMeta").textContent = `Shared: ${m.shared.join(", ")} • ${m.dist.toFixed(1)} km`;
+    renderChat();
+    show("vChat");
+  }
+
+  function renderChat(){
+    const id = state.activeChat;
+    const msgs = $("msgs");
+    msgs.innerHTML = "";
+    (state.chats[id]||[]).forEach(x=>{
+      const b = document.createElement("div");
+      b.className = "bubble" + (x.me ? " me" : "");
+      b.textContent = x.text;
+      msgs.appendChild(b);
+    });
+    msgs.scrollTop = msgs.scrollHeight;
+  }
+
+  $("send").onclick = ()=>{
+    const id = state.activeChat;
+    const v = $("msgInput").value.trim();
+    if(!id || !v) return;
+    state.chats[id] = state.chats[id] || [];
+    state.chats[id].push({me:true, text:v});
+    $("msgInput").value = "";
+    renderChat();
+
+    setTimeout(()=>{
+      const m = state.matches.find(x=>x.id===id);
+      const shared = m?.shared?.[0] || "a goal";
+      state.chats[id].push({me:false, text:`Nice. What’s one small step you’ll do this week for ${shared}?`});
+      renderChat();
+    }, 700);
+  };
+
+  $("backMatches").onclick = ()=> show("vMatches");
+
+  // ---------- Setup init
+  $("radiusTxt").textContent = $("radius").value;
+  $("radius").dispatchEvent(new Event("input"));
+  $("age").addEventListener("input", applySafetyMode);
+  $("looking").addEventListener("change", applySafetyMode);
+
+  $("btnManual").addEventListener("click", ()=>{});
+  $("btnGeo").addEventListener("click", ()=>{});
+
+  applySafetyMode();
+  renderTagPool();
+
+  // Manual lat/lng toggle already wired, but we keep location fields optional.
+  $("btnManual").onclick = ()=>{
+    const box = $("manualBox");
+    box.style.display = (box.style.display==="none") ? "block" : "none";
+  };
+
+  // Use manual lat/lng if filled when moving forward
+  // (handled inside goDreams)
+</script>
+
+<script>
+  // Fix: wire goDreams after functions exist (kept separate for clarity)
+  $("goDreams").onclick = ()=>{
+    state.me.name = $("name").value.trim() || "You";
+    applySafetyMode();
+
+    const lat = Number($("lat").value);
+    const lng = Number($("lng").value);
+    if(!isNaN(lat) && !isNaN(lng)){
+      state.me.lat = lat; state.me.lng = lng;
+    }
+
+    show("vDreams");
+  };
+
+  $("backSetup").onclick = ()=> show("vSetup");
+
+  $("goDiscover").onclick = ()=>{
+    if(state.me.dreams.length === 0){
+      toast("Pick at least 1 dream tag first");
+      return;
+    }
+    buildPool();
+    state.idx = 0;
+    show("vDiscover");
+  };
+
+  $("btnGeo").onclick = ()=>{
+    if(!navigator.geolocation){
+      toast("Geolocation not supported here");
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos)=>{
+        state.me.lat = pos.coords.latitude;
+        state.me.lng = pos.coords.longitude;
+        $("lat").value = state.me.lat.toFixed(6);
+        $("lng").value = state.me.lng.toFixed(6);
+        updateMapForMe();
+        toast("Location set ✓");
+      },
+      ()=>{
+        toast("Location permission denied (enable it in the browser)");
+      },
+      { enableHighAccuracy:false, timeout:8000 }
+    );
+  };
+</script>
+</body>
+</html>
